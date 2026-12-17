@@ -19,6 +19,9 @@
     "show": "Показать",
     "hide": "Скрыть",
     "undo": "Отменить",
+    "appStores": {
+      "googlePlay": "Скачайте в Google Play"
+    },
     "pagination": {
       "label": "Нумерация страниц",
       "pageOf": "Страница {page} из {totalPages}",
