@@ -530,6 +530,76 @@ W.week = function(ctx, w, hh)
     return pick(variants)
 end
 
+-- The newest sessions from every device, one row each: when, the book (and
+-- where it was read, when there is room) and how long. Rows that do not fit
+-- the tile are left off; the newest always come first.
+W.sessions = function(ctx, w, hh)
+    local d = ctx.d
+    local sessions = d.sessions or {}
+    local pad = px(12)
+    local iw = w - 2 * pad
+    local function heading() return head(iw, _("Recent sessions"), icon("activity", px(17), BoardColour.icon(ctx, 2.25))) end
+    if #sessions == 0 then
+        local room = hh - 2 * pad - lh1(13) - px(6)
+        return vstack({ w = w, h = hh, pad = pad }, {
+            heading(),
+            space(nil, px(6)),
+            hint(_("Your sessions from every device appear here once they sync."), iw, room),
+        })
+    end
+    local col_gap = px(6)
+    local variants = {}
+    -- Richest first: the device beside each title, in smaller type before it
+    -- is given up, then titles alone. A layout that cuts the book's title too
+    -- short, or shows a single session where a smaller one shows more, does
+    -- not fit.
+    for _i, v in ipairs({ { 13, true, px(6) }, { 12, true, px(4) }, { 13, false, px(6) }, { 12, false, px(4) }, { 11, false, px(3) } }) do
+        local size, with_source, gap = v[1], v[2], v[3]
+        table.insert(variants, function()
+            local small = math.max(11, size - 2)
+            local room = hh - 2 * pad - lh1(13) - px(8)
+            local shown = 0
+            for index = 1, #sessions do
+                local row_h = lh1(size) + (index > 1 and gap or 0)
+                if room < row_h then break end
+                room = room - row_h
+                shown = index
+            end
+            if shown < math.min(2, #sessions) then BoardUI.problem("rows", "sessions shown=" .. shown) end
+            -- The time, device and length columns are as wide as the widest
+            -- label among the rows shown, so the title gets every pixel left.
+            local when_w, src_w, dur_w = 0, 0, 0
+            for index = 1, shown do
+                local s = sessions[index]
+                when_w = math.max(when_w, text(s.when, { s = small }):getSize().w)
+                dur_w = math.max(dur_w, text(BoardData.formatShortDuration(s.minutes), { s = size, b = true }):getSize().w)
+                if with_source and s.source then src_w = math.max(src_w, text(s.source, { s = small }):getSize().w) end
+            end
+            local title_w = iw - when_w - dur_w - 2 * col_gap - (src_w > 0 and src_w + px(4) or 0)
+            if title_w < math.floor(iw * 0.35) then BoardUI.problem("narrow", "sessions title w=" .. title_w) end
+            local rows = { heading(), space(nil, px(8)) }
+            for index = 1, shown do
+                local s = sessions[index]
+                if index > 1 then table.insert(rows, space(nil, gap)) end
+                local book = text(s.title, { s = size, w = math.max(px(8), title_w), data = true })
+                if src_w > 0 then
+                    book = hstack({ w = title_w + px(4) + src_w, gap = px(4) }, {
+                        book,
+                        text(s.source or "", { s = small, col = INK.g4, w = src_w }),
+                    })
+                end
+                table.insert(rows, hstack({ w = iw, gap = col_gap }, {
+                    text(s.when, { s = small, col = INK.g4, w = when_w }),
+                    book,
+                    text(BoardData.formatShortDuration(s.minutes), { s = size, b = true, w = dur_w, align = "right" }),
+                }))
+            end
+            return vstack({ w = w, h = hh, pad = pad }, rows)
+        end)
+    end
+    return pick(variants)
+end
+
 W.today = function(ctx, w, hh)
     local d = ctx.d
     local pad = px(12)

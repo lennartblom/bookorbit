@@ -183,6 +183,40 @@ assertEqual(d.shelves.finished[1].id, 7, "the finished books come from the dashb
 d = BoardData.build(catalog, { dashboard = {} }, now)
 assertEqual(#d.shelves.finished, 0, "an older server leaves the shelf empty, not loading")
 
+-- Recent sessions come with the dashboard, newest first; an older server sends none.
+-- The server sends UTC, so each start is the UTC form of a local time on the device.
+local function utcIso(day, hour, min)
+    return os.date("!%Y-%m-%dT%H:%M:%S.000Z", os.time({ year = 2026, month = 10, day = day, hour = hour, min = min }))
+end
+d = BoardData.build(catalog, { dashboard = { recentSessions = {
+    { bookId = 11, title = "Dune Messiah", source = "koreader", sessionType = "read", startedAt = utcIso(14, 8, 10), minutes = 25 },
+    { bookId = 10, title = "Dune", source = "bookorbit", sessionType = "read", startedAt = utcIso(13, 22, 40), minutes = 48 },
+    { bookId = 12, title = "", source = "mystery", sessionType = "listen", startedAt = utcIso(11, 18, 0), minutes = 12 },
+    { bookId = 13, title = "Old", source = "kobo", sessionType = "read", startedAt = utcIso(1, 18, 0), minutes = 30 },
+    { bookId = 14, title = "No date", minutes = 5 },
+} } }, now)
+assertEqual(#d.sessions, 4, "a session without a start time is skipped")
+assertEqual(d.sessions[1].title .. "/" .. d.sessions[1].when .. "/" .. d.sessions[1].minutes .. "/" .. d.sessions[1].source,
+    "Dune Messiah/12:00/25/KOReader", "today shows the clock time and the device")
+assertEqual(d.sessions[2].when .. "/" .. d.sessions[2].source, "yesterday/Web", "yesterday, and web or manual sessions read as Web")
+assertEqual(d.sessions[3].title, "Unknown book", "a book without a title still gets a name")
+assertEqual(tostring(d.sessions[3].source) .. "/" .. tostring(d.sessions[3].listened), "nil/true", "an unknown source shows no device; listening is marked")
+assertEqual(d.sessions[4].when, BoardData.sessionWhen(utcIso(1, 18, 0), now), "an older session shows its date")
+d = BoardData.build(catalog, { dashboard = {} }, now)
+assertEqual(#d.sessions, 0, "an older server leaves the widget empty")
+
+-- Session times come from the server in UTC; the clock time is that instant on
+-- the device, not the UTC fields read as local time.
+local CatalogUtil = require("bookorbit_catalog_util")
+local utc_epoch = CatalogUtil.parseIsoTimestamp("2026-10-14T08:10:00.000Z")
+assertEqual(os.date("!%Y-%m-%d %H:%M", utc_epoch), "2026-10-14 08:10", "a UTC timestamp parses to that UTC instant")
+local datetime = package.loaded["datetime"]
+local real_hour, hour_of = datetime.secondsToHour, nil
+datetime.secondsToHour = function(t) hour_of = t; return "clock" end
+BoardData.sessionWhen(utcIso(14, 8, 10), now)
+datetime.secondsToHour = real_hour
+assertEqual(hour_of, os.time({ year = 2026, month = 10, day = 14, hour = 8, min = 10 }), "today's session shows the clock time of its UTC instant")
+
 -- Pick back up captions show the month the book was put down.
 assertEqual(BoardData.monthYear("2025-08-29T21:55:00Z"), "Aug 2025", "month and year")
 assertEqual(BoardData.monthYear(nil), nil, "no date, no label")

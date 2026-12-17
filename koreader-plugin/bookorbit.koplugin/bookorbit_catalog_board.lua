@@ -1208,6 +1208,7 @@ function CatalogBoard:boardDump(d, page)
                 for i = 1, math.min(8, f.days_out + 1) do out[i] = BoardData.shortWeekday(now + (i - 1) * 86400):sub(1, 1) end
                 return out
             end)() } or nil,
+        recentSessions = d.sessions or {},
         yearAgo = y and { book = mockBook(y.book), when = y.when, minutes = y.minutes, days = y.days, stoppedAt = y.stopped_at } or nil,
         word = d.word,
         light = d.light,

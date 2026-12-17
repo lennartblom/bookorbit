@@ -14,7 +14,7 @@ import {
 } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 
-import { appendToPathStem, DEFAULT_KOREADER_DEVICE_PATTERN, resolveUploadPath } from '@bookorbit/types';
+import { appendToPathStem, DEFAULT_KOREADER_DEVICE_PATTERN, resolveUploadPath, toReadingSessionSourceBucket } from '@bookorbit/types';
 import { buildPatternTokens } from '../../common/utils/pattern-tokens.utils';
 import type {
   AchievementItem,
@@ -25,6 +25,7 @@ import type {
   KoreaderCatalogBookListItem,
   KoreaderCatalogBrowseCounts,
   KoreaderCatalogDashboardResponse,
+  KoreaderRecentSession,
   KoreaderYearAgo,
   KoreaderCatalogDashboardSection,
   KoreaderCatalogDashboardSectionResponse,
@@ -143,6 +144,9 @@ const DASHBOARD_CONTINUE_READING_LIMIT = 5;
 const DASHBOARD_READING_YEAR_DAYS = 371;
 const YEAR_AGO_CANDIDATES = 5;
 const DASHBOARD_FINISHED_LIMIT = 12;
+// The Recent sessions widget lists at most this many sessions from the last two weeks.
+const DASHBOARD_RECENT_SESSIONS_LIMIT = 8;
+const DASHBOARD_RECENT_SESSIONS_DAYS = 14;
 const DASHBOARD_DISCOVER_LIMIT = 12;
 const DASHBOARD_SECTION_LIMIT = 12;
 const DETAIL_RELATED_LIMIT = 8;
@@ -258,6 +262,7 @@ export class KoreaderCatalogService {
       yearAgo,
       finishedThisYear,
       achievements,
+      recentSessions,
     ] = await Promise.all([
       this.loadBooksPage(user, continueReadingQuery, visibility),
       section ? Promise.resolve<KoreaderCatalogBookListItem[]>([]) : this.buildDiscover(user, visibility),
@@ -273,6 +278,7 @@ export class KoreaderCatalogService {
       this.buildYearAgo(user),
       this.buildFinishedThisYear(user),
       this.buildAchievementSummary(user),
+      this.buildRecentSessions(user),
     ]);
 
     return {
@@ -292,6 +298,7 @@ export class KoreaderCatalogService {
       yearAgo,
       finishedThisYear,
       achievements,
+      recentSessions,
     };
   }
 
@@ -326,6 +333,29 @@ export class KoreaderCatalogService {
         `[koreader.dashboard.achievements] [fail] userId=${user.id} durationMs=${Date.now() - startedAtMs} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - achievement summary skipped`,
       );
       return null;
+    }
+  }
+
+  // The device board's Recent sessions widget: the newest sessions from every
+  // device. A failure here never fails the dashboard; the widget shows its
+  // empty state instead.
+  private async buildRecentSessions(user: RequestUser): Promise<KoreaderRecentSession[]> {
+    const startedAtMs = Date.now();
+    try {
+      const rows = await this.dashboardWidgetService.getRecentSessions(user, DASHBOARD_RECENT_SESSIONS_LIMIT, DASHBOARD_RECENT_SESSIONS_DAYS);
+      return rows.map((row) => ({
+        bookId: row.bookId,
+        title: row.bookTitle,
+        source: toReadingSessionSourceBucket(row.source),
+        sessionType: row.sessionType,
+        startedAt: row.startedAt.toISOString(),
+        minutes: Math.max(1, Math.round(row.durationSeconds / 60)),
+      }));
+    } catch (error) {
+      this.logger.warn(
+        `[koreader.dashboard.recent_sessions] [fail] userId=${user.id} durationMs=${Date.now() - startedAtMs} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - recent sessions skipped`,
+      );
+      return [];
     }
   }
 

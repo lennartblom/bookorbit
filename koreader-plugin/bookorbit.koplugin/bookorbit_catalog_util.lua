@@ -172,7 +172,8 @@ end
 
 -- Parses an ISO-8601 UTC timestamp ("2026-07-30T12:34:56.000Z") to an epoch,
 -- or nil for anything unparseable. os.time reads the fields as local time, so
--- the current UTC offset is added back.
+-- the UTC offset at that instant (not today's, which differs across a DST
+-- change) is added back.
 local function parseIsoTimestamp(value)
     if type(value) ~= "string" then return nil end
     local year, month, day, hour, min, sec = value:match("^(%d%d%d%d)-(%d%d)-(%d%d)T(%d%d):(%d%d):(%d%d)")
@@ -189,11 +190,12 @@ local function parseIsoTimestamp(value)
     -- The probe table must infer DST exactly like the parsed table above did
     -- (os.date("!*t") pins isdst=false, which skews zones currently in DST by
     -- an hour), so both conversions share the same offset.
-    local probe = os.date("!*t")
+    local probe = os.date("!*t", as_local)
     probe.isdst = nil
-    local offset = os.time() - os.time(probe)
+    local offset = as_local - os.time(probe)
     return as_local + offset
 end
+CatalogUtil.parseIsoTimestamp = parseIsoTimestamp
 
 -- A coarse relative label for a UTC timestamp: "just now", "12 min ago",
 -- "3 h ago", "yesterday", "5 days ago". Nil when the value cannot be parsed.

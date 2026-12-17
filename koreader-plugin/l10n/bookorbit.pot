@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: bookorbit.koplugin\n"
 "Report-Msgid-Bugs-To: https://github.com/bookorbit/bookorbit/issues\n"
-"POT-Creation-Date: 2026-11-25 00:19+0000\n"
+"POT-Creation-Date: 2026-12-17 12:21+0000\n"
 "Language: \n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -239,6 +239,15 @@ msgstr ""
 
 #: bookorbit_board_data.lua bookorbit_catalog_util.lua bookorbit_menu_ui.lua
 msgid "yesterday"
+msgstr ""
+
+#. TRANSLATORS: where a reading session came from: the web reader or a session entered by hand.
+#: bookorbit_board_data.lua
+msgid "Web"
+msgstr ""
+
+#: bookorbit_board_data.lua
+msgid "Unknown book"
 msgstr ""
 
 #. TRANSLATORS: %1 is the month as it reads inside a date, %2 the year.
@@ -735,6 +744,14 @@ msgstr ""
 
 #: bookorbit_board_edit.lua
 msgid "Wi-Fi, light, night mode, rotate, sync"
+msgstr ""
+
+#: bookorbit_board_edit.lua bookorbit_board_widgets.lua
+msgid "Recent sessions"
+msgstr ""
+
+#: bookorbit_board_edit.lua
+msgid "Your latest sessions from every device"
 msgstr ""
 
 #: bookorbit_board_edit.lua bookorbit_board_widgets.lua
@@ -1289,6 +1306,10 @@ msgstr ""
 
 #: bookorbit_board_widgets.lua
 msgid "Nothing yet"
+msgstr ""
+
+#: bookorbit_board_widgets.lua
+msgid "Your sessions from every device appear here once they sync."
 msgstr ""
 
 #: bookorbit_board_widgets.lua

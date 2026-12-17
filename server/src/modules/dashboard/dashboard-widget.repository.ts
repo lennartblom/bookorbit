@@ -11,6 +11,7 @@ import type {
   LibraryOverviewWidgetData,
   LongWaitWidgetData,
   NeglectedGemsWidgetData,
+  ReadingSessionSource,
   ReadingStreakWidgetData,
 } from '@bookorbit/types';
 
@@ -353,6 +354,50 @@ export class DashboardWidgetRepository {
       .where(and(eq(readingSessions.userId, userId), gte(readingSessions.startedAt, start), lt(readingSessions.startedAt, end)))
       .groupBy(readingSessions.bookId)
       .orderBy(desc(sql`sum(${readingSessions.durationSeconds})`))
+      .limit(limit);
+  }
+
+  /**
+   * The reader's newest sessions that began at or after `since`, newest first. Bounded by
+   * `limit` and served by `rs_user_started_at_idx`, so it stays cheap for long histories.
+   */
+  async getRecentSessions(
+    userId: number,
+    accessibleLibraryIds: number[],
+    since: Date,
+    limit: number,
+  ): Promise<
+    Array<{
+      bookId: number;
+      bookTitle: string | null;
+      source: ReadingSessionSource | null;
+      sessionType: string;
+      startedAt: Date;
+      durationSeconds: number;
+    }>
+  > {
+    if (accessibleLibraryIds.length === 0) return [];
+    return this.db
+      .select({
+        bookId: readingSessions.bookId,
+        bookTitle: bookMetadata.title,
+        source: readingSessions.source,
+        sessionType: readingSessions.sessionType,
+        startedAt: readingSessions.startedAt,
+        durationSeconds: readingSessions.durationSeconds,
+      })
+      .from(readingSessions)
+      .innerJoin(books, eq(books.id, readingSessions.bookId))
+      .leftJoin(bookMetadata, eq(bookMetadata.bookId, readingSessions.bookId))
+      .where(
+        and(
+          eq(readingSessions.userId, userId),
+          gte(readingSessions.startedAt, since),
+          gt(readingSessions.durationSeconds, 0),
+          inArray(books.libraryId, accessibleLibraryIds),
+        ),
+      )
+      .orderBy(desc(readingSessions.startedAt))
       .limit(limit);
   }
 

@@ -2,6 +2,7 @@ import type { ReadAloudDeliveryPreference, ReadAloudDeliveryVariant, DeliveryArt
 import type { HighlightOfTheDayWidgetData, ReadingGoalWidgetData, ReadingStreakWidgetData } from "./dashboard";
 import type { SeriesIndex } from "./series-index";
 import type { AchievementRarity } from "./achievement";
+import type { ReadingSessionSourceBucket } from "./reading-session-source-bucket";
 
 /** Longest name a user can give a KOReader device. */
 export const KOREADER_DEVICE_NAME_MAX_LENGTH = 100;
@@ -519,6 +520,17 @@ export interface KoreaderAchievementSummary {
   latest: KoreaderAchievementBadge | null;
 }
 
+// One session on the device board's Recent sessions widget. `source` is the
+// bucket the session came from (koreader, kobo, ios, bookorbit for web/manual...).
+export interface KoreaderRecentSession {
+  bookId: number;
+  title: string | null;
+  source: ReadingSessionSourceBucket;
+  sessionType: string;
+  startedAt: string;
+  minutes: number;
+}
+
 export interface KoreaderCatalogDashboardResponse {
   generatedAt: string;
   username: string;
@@ -542,6 +554,9 @@ export interface KoreaderCatalogDashboardResponse {
   finishedThisYear?: KoreaderCatalogBookListItem[];
   // Null when the reader has turned achievements off.
   achievements?: KoreaderAchievementSummary | null;
+  // The newest sessions from every device, newest first. Optional so older
+  // plugins and servers keep working.
+  recentSessions?: KoreaderRecentSession[];
 }
 
 export interface KoreaderCatalogDiscoverResponse {

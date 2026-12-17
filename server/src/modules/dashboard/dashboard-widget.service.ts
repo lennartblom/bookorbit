@@ -134,6 +134,21 @@ export class DashboardWidgetService extends DashboardWidgetSource {
     });
   }
 
+  /** The reader's newest sessions from every device, newest first, within the last `days` days. */
+  async getRecentSessions(user: RequestUser, limit: number, days: number) {
+    const accessibleLibraryIds = await this.getLibraryIds(user, 'stats');
+    const clock = this.readerClock(user);
+    this.readingAttemptEvents.flushPendingChanges(user.id);
+    return this.liveCache.get(
+      this.cacheOwnerKey(user, accessibleLibraryIds),
+      this.calendarCacheKey(`recent-sessions:${limit}:${days}`, clock),
+      async () => {
+        const since = toTimeZoneStartOfDay(addDateKeyDays(clock.today, -(days - 1)), clock.timeZone);
+        return this.widgetRepo.getRecentSessions(user.id, accessibleLibraryIds, since, limit);
+      },
+    );
+  }
+
   /** The books read most in the four weeks around this day a year ago. */
   async getYearAgoCandidates(user: RequestUser, limit: number) {
     const accessibleLibraryIds = await this.getLibraryIds(user);

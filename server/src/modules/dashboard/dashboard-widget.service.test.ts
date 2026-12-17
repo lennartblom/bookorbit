@@ -45,6 +45,7 @@ function makeService() {
     getReadingRhythmData: vi.fn(),
     getReadingSecondsByDay: vi.fn().mockResolvedValue([]),
     getTopBooksReadBetween: vi.fn().mockResolvedValue([]),
+    getRecentSessions: vi.fn().mockResolvedValue([]),
     getRecentlyFinishedBookIds: vi.fn().mockResolvedValue([]),
   };
   const libraryService = {
@@ -868,6 +869,20 @@ describe('DashboardWidgetService', () => {
         5,
       );
       expect(result).toEqual(candidates);
+    });
+
+    it('looks for recent sessions from the start of the local day the window opens', async () => {
+      const { service, widgetRepo, libraryService } = makeService();
+      libraryService.findAccessibleLibraryIds.mockResolvedValue([1]);
+      const rows = [
+        { bookId: 7, bookTitle: 'Dune', source: 'koreader', sessionType: 'read', startedAt: new Date('2026-09-27T14:00:00Z'), durationSeconds: 900 },
+      ];
+      widgetRepo.getRecentSessions.mockResolvedValue(rows);
+
+      const result = await service.getRecentSessions(denver(), 8, 14);
+
+      expect(widgetRepo.getRecentSessions).toHaveBeenCalledWith(42, [1], new Date('2026-09-14T06:00:00.000Z'), 8);
+      expect(result).toEqual(rows);
     });
 
     it('starts the year-ago window at the first instant of a local day whose midnight a clock change skips', async () => {

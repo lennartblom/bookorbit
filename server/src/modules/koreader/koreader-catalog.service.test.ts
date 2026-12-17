@@ -263,6 +263,7 @@ function makeService(
     getReadingDays: vi.fn().mockResolvedValue({ startDate: '2025-10-08', minutes: [0, 12, 30] }),
     getYearAgoCandidates: vi.fn().mockResolvedValue([]),
     getFinishedThisYear: vi.fn().mockResolvedValue([]),
+    getRecentSessions: vi.fn().mockResolvedValue([]),
   };
   const recommendationService = {
     getSeriesBooks: vi.fn().mockResolvedValue([
@@ -725,6 +726,47 @@ describe('KoreaderCatalogService', () => {
       expect(dashboard.achievements).toBeNull();
       expect(dashboard.continueReading).toEqual([]);
     });
+  });
+
+  it('sends the newest sessions from every device for the device board', async () => {
+    const { service, opdsBookService, dashboardWidgetService } = makeService();
+    const user = makeUser({ id: 7 });
+    opdsBookService.getBooksPage.mockResolvedValue({ total: 0, entries: [] });
+    opdsBookService.getRandomBooks.mockResolvedValueOnce([]);
+    dashboardWidgetService.getRecentSessions.mockResolvedValueOnce([
+      {
+        bookId: 11,
+        bookTitle: 'Dune Messiah',
+        source: 'koreader',
+        sessionType: 'read',
+        startedAt: new Date('2026-12-17T07:10:00.000Z'),
+        durationSeconds: 1510,
+      },
+      { bookId: 10, bookTitle: 'Dune', source: 'web', sessionType: 'read', startedAt: new Date('2026-12-16T21:40:00.000Z'), durationSeconds: 2880 },
+      { bookId: 12, bookTitle: null, source: null, sessionType: 'listen', startedAt: new Date('2026-12-15T18:00:00.000Z'), durationSeconds: 29 },
+    ]);
+
+    const dashboard = await service.getDashboard(user);
+
+    expect(dashboardWidgetService.getRecentSessions).toHaveBeenCalledWith(user, 8, 14);
+    expect(dashboard.recentSessions).toEqual([
+      { bookId: 11, title: 'Dune Messiah', source: 'koreader', sessionType: 'read', startedAt: '2026-12-17T07:10:00.000Z', minutes: 25 },
+      { bookId: 10, title: 'Dune', source: 'bookorbit', sessionType: 'read', startedAt: '2026-12-16T21:40:00.000Z', minutes: 48 },
+      { bookId: 12, title: null, source: 'bookorbit', sessionType: 'listen', startedAt: '2026-12-15T18:00:00.000Z', minutes: 1 },
+    ]);
+  });
+
+  it('still sends the dashboard when the recent sessions cannot be read', async () => {
+    const { service, opdsBookService, dashboardWidgetService } = makeService();
+    const user = makeUser({ id: 7 });
+    opdsBookService.getBooksPage.mockResolvedValue({ total: 0, entries: [] });
+    opdsBookService.getRandomBooks.mockResolvedValueOnce([]);
+    dashboardWidgetService.getRecentSessions.mockRejectedValueOnce(new Error('db down'));
+
+    const dashboard = await service.getDashboard(user);
+
+    expect(dashboard.recentSessions).toEqual([]);
+    expect(dashboard.continueReading).toEqual([]);
   });
 
   it('sends no year ago when nothing was read then', async () => {

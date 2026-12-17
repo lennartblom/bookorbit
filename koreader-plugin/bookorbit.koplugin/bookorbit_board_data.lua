@@ -122,6 +122,55 @@ function BoardData.relativeDay(iso, now)
     return Dates.shortDayMonth(t)
 end
 
+-- When a session began, for the Recent sessions widget: the clock time today,
+-- "yesterday", a short weekday inside a week, then a short date.
+function BoardData.sessionWhen(iso, now)
+    -- KOReader's datetime.stringISO8601ToSeconds drops the "Z" and reads the
+    -- server's UTC time as local time, which puts the clock time off by the
+    -- UTC offset.
+    local t = CatalogUtil.parseIsoTimestamp(iso)
+    if not t then return nil end
+    now = now or os.time()
+    local days = math.floor((dayStart(now) - dayStart(t)) / DAY + 0.5)
+    if days <= 0 then return datetime.secondsToHour(t, G_reader_settings:isTrue("twelve_hour_clock")) end
+    if days == 1 then return _("yesterday") end
+    if days < 7 then return BoardData.shortWeekday(t) end
+    return Dates.shortDayMonth(t)
+end
+
+-- Where a session was read, by the server's source bucket.
+local SESSION_SOURCES = {
+    koreader = function() return "KOReader" end,
+    kobo = function() return "Kobo" end,
+    ios = function() return "iOS" end,
+    watchos = function() return "Watch" end,
+    android = function() return "Android" end,
+    -- TRANSLATORS: where a reading session came from: the web reader or a session entered by hand.
+    bookorbit = function() return _("Web") end,
+}
+function BoardData.sessionSource(bucket)
+    local name = SESSION_SOURCES[bucket]
+    return name and name() or nil
+end
+
+-- The server's newest sessions from every device, newest first.
+function BoardData.recentSessions(list, now)
+    local out = {}
+    for _i, s in ipairs(type(list) == "table" and list or {}) do
+        if type(s) == "table" and type(s.startedAt) == "string" then
+            table.insert(out, {
+                book_id = tonumber(s.bookId),
+                title = type(s.title) == "string" and s.title ~= "" and s.title or _("Unknown book"),
+                when = BoardData.sessionWhen(s.startedAt, now) or "",
+                minutes = math.max(0, tonumber(s.minutes) or 0),
+                source = BoardData.sessionSource(s.source),
+                listened = s.sessionType == "listen",
+            })
+        end
+    end
+    return out
+end
+
 -- "Late September 2025" for a YYYY-MM-DD date.
 function BoardData.partOfMonth(date_key)
     if type(date_key) ~= "string" then return nil end
@@ -755,6 +804,8 @@ function BoardData.build(catalog, context, now)
             when = BoardData.partOfMonth(year_ago.firstDay),
         }
     end
+
+    d.sessions = BoardData.recentSessions(body.recentSessions, now)
 
     d.word = BoardData.wordOfTheDay(now)
     d.light = BoardData.light()
